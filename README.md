@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-브라우저에서 http://localhost:5173 을 연다. 배포용 빌드는 `npm run build` → `dist/` (상대 경로이므로 아무 정적 호스트에 올려도 된다).
+브라우저에서 http://localhost:5173 을 연다. 설치 없이 바로 써 보려면 GitHub Pages 배포본: https://samcho93.github.io/webMicroDuck/ (`main` 에 push 할 때마다 `.github/workflows/pages.yml` 이 다시 빌드·배포). 배포용 빌드는 `npm run build` → `dist/` (상대 경로이므로 아무 정적 호스트에 올려도 된다).
 
 ## 무엇이 들어 있나
 

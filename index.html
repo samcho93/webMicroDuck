@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>microDuck Web Simulator</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🦆</text></svg>" />
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div class="brand"><span class="logo">🦆</span><b>microDuck</b> Web Simulator <span class="sub">MuJoCo WASM · BAM XL330 · ONNX RL policies</span> <span class="sub" title="Pollen Robotics 의 microDuck 공개 자료(MJCF·메시·정책)로 만든 비공식 시뮬레이터입니다. 메시는 CC BY-NC-SA 4.0 © Pollen Robotics (비상업), MJCF·정책·코드는 Apache-2.0.">· 비공식 팬 프로젝트, Pollen Robotics 와 무관 · 메시 CC BY-NC-SA 4.0 © Pollen Robotics</span></div>
+      <div class="simctl">
+        <button id="btnPlay" title="재생/일시정지 (P)">⏸</button>
+        <button id="btnStep" title="1틱(20 ms) 진행">⏭</button>
+        <button id="btnReset" title="리셋 (R)">⟲</button>
+        <label>속도 <select id="speed"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+      </div>
+      <div id="status" class="status"></div>
+    </header>
+    <main id="main">
+      <section id="viewport">
+        <div id="hud"></div>
+        <div id="pipLabel" class="pip-label hidden">헤드 카메라 (head_camera site)</div>
+        <div id="loading"><div class="spinner"></div><div id="loadingText">MuJoCo WASM 로딩 중…</div></div>
+        <div id="viewHelp">드래그: 회전 · 휠: 줌 · 우클릭: 이동 · <b>Shift+드래그</b>: 로봇을 손으로 밀기</div>
+      </section>
+      <aside id="panel">
+        <nav id="tabs"></nav>
+        <div id="tabBody"></div>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

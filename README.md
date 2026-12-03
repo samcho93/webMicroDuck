@@ -72,4 +72,4 @@ Node에서 헤드리스로 검증: `node tools/headless.mjs` (정책 주행), `n
 
 ## 라이선스
 
-이 저장소의 코드는 Apache-2.0. 포함된 STL 메시는 **CC BY-NC-SA 4.0 © Pollen Robotics**(비상업 전용)이며, 그 외 서드파티 자료는 [ATTRIBUTION.md](ATTRIBUTION.md) 참고.
+이 저장소의 코드는 Apache-2.0 ([LICENSE](LICENSE)). 포함된 STL 메시는 **CC BY-NC-SA 4.0 © Pollen Robotics**(비상업 전용)이며, 그 외 서드파티 자료는 [ATTRIBUTION.md](ATTRIBUTION.md) 참고.

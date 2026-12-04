@@ -18,7 +18,7 @@ export function buildDocsPanel(app) {
     body.querySelectorAll('a[data-tab]').forEach(a => a.addEventListener('click', (ev) => { ev.preventDefault(); app.activateTab?.(a.dataset.tab); }));
     body.querySelectorAll('a[data-doc]').forEach(a => a.addEventListener('click', (ev) => { ev.preventDefault(); show(a.dataset.doc); }));
     body.querySelectorAll('a[href^="http"]').forEach(a => { a.target = '_blank'; a.rel = 'noopener'; });
-    el.scrollTop = 0; body.scrollIntoView?.({ block: 'start' });
+    el.scrollTop = 0; body.scrollIntoView?.({ block: 'nearest' }); // nearest: inside a lesson page, do not scroll the whole page
   }
   for (const s of DOC_SECTIONS) { const b = h('button', { onclick: () => show(s.id) }, s.title); buttons[s.id] = b; nav.append(b); }
   const el = h('div', {}, nav, body);

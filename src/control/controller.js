@@ -55,7 +55,9 @@ export class Controller {
   }
   head(np, hp, hy, hr) { this.intent.head = [clamp(np, -1.1, 1.1), clamp(hp, -1.1, 1.1), clamp(hy, -1.4, 1.4), clamp(hr, -0.31, 0.31)]; }
   pose(z, roll, pitch) { this.intent.body = [clamp(z, -BODY_CMD_MAX_Z, BODY_CMD_MAX_Z), clamp(roll, -BODY_CMD_MAX_ANGLE, BODY_CMD_MAX_ANGLE), clamp(pitch, -BODY_CMD_MAX_ANGLE, BODY_CMD_MAX_ANGLE)]; }
-  setMouth(open01) { this.intent.mouth = clamp(open01, 0, 1); }
+  setMouth(open01) { this.mouthSeq = null; this.intent.mouth = clamp(open01, 0, 1); }
+  /** timed beak pattern [[dt s, open 0..1], ...] on simulation time; any setMouth cancels it */
+  playMouth(steps) { this.mouthSeq = steps.map(([dt, v]) => [this.t + dt, clamp(v, 0, 1)]); }
 
   do(name) {
     if (this.state !== 'policy') { this.log(`skill ${name} 거부: 정책이 꺼져 있음`); return false; }
@@ -177,6 +179,10 @@ export class Controller {
     this.prevVx = this.cmd.twist[0];
     for (let k = 0; k < 4; k++) this.cmd.head[k] += HEAD_ALPHA * (headT[k] - this.cmd.head[k]);
     for (let k = 0; k < 3; k++) this.cmd.body[k] += HEAD_ALPHA * (bodyT[k] - this.cmd.body[k]);
+    if (this.mouthSeq) {
+      while (this.mouthSeq.length && this.mouthSeq[0][0] <= this.t) this.intent.mouth = this.mouthSeq.shift()[1];
+      if (!this.mouthSeq.length) this.mouthSeq = null;
+    }
     // mouth: closed -5° .. open 30°
     this.mouth = (-5 + 35 * this.intent.mouth) * Math.PI / 180;
 

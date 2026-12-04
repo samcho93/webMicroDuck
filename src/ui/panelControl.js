@@ -44,6 +44,9 @@ export function buildControlPanel(app) {
     s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
     return s;
   };
+  let padMouth;
+  const mouthFmt = (v) => `${(-5 + 35 * v).toFixed(0)}°`;
+  const setMouth = (v) => c.setMouth(v), playMouth = (steps) => c.playMouth(steps);
   const modeBtns = {};
   const padMode = h('div', { class: 'row' }, ...[['move', '◀ 이동'], ['head', '▲ 머리'], ['headmove', '▶ 머리+이동'], ['body', '▼ 몸+머리']].map(([k, l]) => (modeBtns[k] = h('button', { onclick: () => { app.input.padMode = k; } }, l))));
   const lbl = { move: ['왼쪽: vx / vy', '오른쪽: 회전 ωz'], head: ['왼쪽: head pitch / yaw', '오른쪽: neck pitch / roll'], headmove: ['왼쪽: vx / ωz', '오른쪽: head pitch / yaw'], body: ['왼쪽: 높이 z / head yaw', '오른쪽: 몸 pitch / roll'] };
@@ -61,7 +64,23 @@ export function buildControlPanel(app) {
       h('button', { onclick: () => c.startButton(), title: 'Start' }, 'Start'),
       h('button', { onclick: () => c.rest(), title: 'Select (2초 유지) → rest' }, 'Select'),
       checkbox('축구 모드', app.input.soccer, (v) => { app.input.soccer = v; }, 'robot.soccer: LB/RB가 킥으로 바뀝니다')),
-    slider('입 (RT/LT)', { min: 0, max: 1, step: 0.01, value: 0, oninput: (v) => c.setMouth(v), fmt: (v) => `${(-5 + 35 * v).toFixed(0)}°` }));
+    (padMouth = slider('입 (RT/LT)', { min: 0, max: 1, step: 0.01, value: 0, oninput: (v) => setMouth(v), fmt: mouthFmt })));
+
+  // ---- mouth (beak) ----
+  // timed patterns run in the controller on simulation time (follow pause / speed, keep going on other tabs)
+  const mouthSl = slider('열림 0–1', { min: 0, max: 1, step: 0.01, value: 0, oninput: (v) => setMouth(v), fmt: mouthFmt });
+  const snap = () => [0, 0.15, 0.3, 0.45, 0.6, 0.75].map((dt, k) => [dt, k % 2 ? 0 : 1]);
+  const talk = () => { const s = []; for (let dt = 0; dt < 3; dt += 0.12) s.push([dt, Math.random() < 0.7 ? 0.3 + 0.7 * Math.random() : 0]); s.push([3, 0]); return s; };
+  el.append(h('h2', {}, '입 (부리) · robot.mouth'),
+    h('div', { class: 'hint' }, '15번째 서보(ID 34)가 아래 부리를 엽니다. 0 = −5°(살짝 꽉 묾) … 1 = 30°. 보행 MJCF에 입 관절이 없어 시뮬레이터에서는 화면에만 보이고 물리에는 영향이 없습니다. 키보드 M: 열기/닫기.'),
+    h('div', { class: 'grid3' },
+      h('button', { onclick: () => setMouth(1), title: 'robot.mouth(1) → 30°' }, '👄 열기'),
+      h('button', { onclick: () => setMouth(0.5), title: 'robot.mouth(0.5) → 12.5°' }, '반쯤 열기'),
+      h('button', { onclick: () => setMouth(0), title: 'robot.mouth(0) → −5°' }, '닫기'),
+      h('button', { onclick: () => playMouth(snap()), title: '0.15초 간격으로 3번 여닫기' }, '딱딱 ×3'),
+      h('button', { onclick: () => playMouth(talk()), title: '3초 동안 0.12초마다 열림 정도를 무작위로' }, '🗣 말하기 3초'),
+      h('button', { onclick: () => playMouth([[0, 1], [1, 0]]), title: '1초 활짝 열었다 닫기' }, '꽥!')),
+    mouthSl);
 
   // ---- skills ----
   el.append(h('h2', {}, '스킬 (one-shot 정책)'),
@@ -129,6 +148,7 @@ export function buildControlPanel(app) {
       stateBadge.className = 'badge ' + (c.state === 'policy' ? 'ok' : c.state === 'off' ? 'bad' : 'warn');
       for (const [k, b] of Object.entries(modeBtns)) b.classList.toggle('on', app.input.padMode === k);
       [l1.textContent, l2.textContent] = lbl[app.input.padMode];
+      for (const sl of [mouthSl, padMouth]) if (document.activeElement !== sl.input) sl.set(c.intent.mouth);
       if (c.events.length !== lastN || c.events.length === 200) {
         lastN = c.events.length;
         evlog.innerHTML = c.events.slice(-60).map(e => `<div>[${e.t.toFixed(2)}s] ${e.msg}</div>`).join('');

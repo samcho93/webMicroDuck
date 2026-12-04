@@ -178,6 +178,7 @@ function loop() {
       busy = false;
     }
     const v = app.viewer;
+    v.mouth = app.ctl.mouth;
     v.update();
     v.updateCommandArrows(app.ctl.cmd.twist, quatToEuler(app.engine.trunkQuat())[2]);
     v.drawTof(app.tofEnabled && app.tof ? app.tof.rays : null);

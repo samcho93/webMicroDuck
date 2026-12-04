@@ -5,6 +5,8 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { creasedGeometry } from './creased.js';
 
+const JAW_PIVOT = [0, 0, 0.0075]; // mouth servo axis in the jaw STL frame (m), axis = +x
+
 export class Viewer {
   constructor(container, engine) {
     this.container = container; this.engine = engine;
@@ -114,6 +116,7 @@ export class Viewer {
       mesh.matrixAutoUpdate = false;
       mesh.visible = isCol ? this.showCollision : true;
       if (type === 0) mesh.userData.plane = true;
+      if (type === 7 && !isCol) this.markJaw(mesh, m.geom_dataid[g]);
       this.root.add(mesh);
       this.geoms.push(mesh);
     }
@@ -153,6 +156,19 @@ export class Viewer {
   meshName(mid) {
     const mj = this.engine.mj, t = mj.mjtObj.mjOBJ_MESH;
     return mj.mj_id2name(this.engine.model, t?.value ?? t, mid);
+  }
+
+  /** The beak's lower half (jaw + its soft pad) hangs on the 15th servo, which the walking MJCF
+   *  does not model (no joint). Visual only: rotate those meshes about the mouth servo axis, which
+   *  in the STL frame is the x axis through (y 0, z 7.5 mm) (the servo sits at body (3, 25.5, -18) mm).
+   *  Precompute M = stl->geom-local map so the rotation can be built in the STL frame. */
+  markJaw(mesh, mid) {
+    const name = this.meshName(mid);
+    if (name !== 'jaw' && name !== 'jaw_soft') return;
+    const m = this.engine.model;
+    const R = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion(m.mesh_quat[mid * 4 + 1], m.mesh_quat[mid * 4 + 2], m.mesh_quat[mid * 4 + 3], m.mesh_quat[mid * 4])).transpose();
+    const M = R.multiply(new THREE.Matrix4().makeTranslation(-m.mesh_pos[mid * 3], -m.mesh_pos[mid * 3 + 1], -m.mesh_pos[mid * 3 + 2]));
+    mesh.userData.jaw = { M, Minv: M.clone().invert() };
   }
 
   /** Original-resolution visual mesh (physics keeps the decimated one), placed in MuJoCo's mesh frame:
@@ -219,7 +235,23 @@ export class Viewer {
 
   setCollisionVisible(v) { this.showCollision = v; for (const g of this.geoms || []) if (g.userData.isCol) g.visible = v; }
 
+  /** mouth servo angle (rad, -5° closed-and-pressing .. 30° open); set by the app each frame.
+   *  Shown with a short lag like the servo, and never below 0 (the -5° press does not move the mesh). */
+  jawLocal(j) {
+    const a = Math.max(0, this.mouthShown), pv = JAW_PIVOT;
+    if (j.angle !== a) {
+      j.angle = a;
+      const Rp = new THREE.Matrix4().makeTranslation(pv[0], pv[1], pv[2])
+        .multiply(new THREE.Matrix4().makeRotationX(a))
+        .multiply(new THREE.Matrix4().makeTranslation(-pv[0], -pv[1], -pv[2]));
+      j.L = j.M.clone().multiply(Rp).multiply(j.Minv);
+    }
+    return j.L;
+  }
+
   update(force = false) {
+    const tgt = this.mouth ?? 0;
+    this.mouthShown = this.mouthShown === undefined ? tgt : this.mouthShown + (tgt - this.mouthShown) * 0.35;
     const d = this.engine.data;
     if (!d || !this.geoms) return;
     const mtx = new THREE.Matrix4();
@@ -232,6 +264,7 @@ export class Viewer {
         R[g * 9 + 6], R[g * 9 + 7], R[g * 9 + 8], p[g * 3 + 2],
         0, 0, 0, 1);
       mesh.matrix.copy(mtx);
+      if (mesh.userData.jaw) mesh.matrix.multiply(this.jawLocal(mesh.userData.jaw));
       mesh.matrixWorldNeedsUpdate = true;
     }
     const e = this.engine;

@@ -1,5 +1,7 @@
 # microDuck Web Simulator
 
+<p align="center"><img src="src/img/microduck.png" alt="microDuck" width="180"><br><sub>시뮬레이터로 렌더링한 microDuck · 메시 CC BY-NC-SA 4.0 © Pollen Robotics</sub></p>
+
 브라우저에서 돌아가는 Pollen Robotics **microDuck** 이족 로봇 시뮬레이터. 실제 로봇과 같은 MJCF/메시, 같은 ONNX 강화학습 정책, 같은 50 Hz 제어 루프(robotd)를 재현하고, XL330 서보는 Rhoban BAM M6 모델로, 배터리·버스·전류는 전기 모델로 시뮬레이션한다.
 
 ## 실행

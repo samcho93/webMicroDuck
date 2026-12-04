@@ -4,8 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { creasedGeometry } from './creased.js';
-
-const JAW_PIVOT = [0, 0, 0.0075]; // mouth servo axis in the jaw STL frame (m), axis = +x
+import { JAW_PIVOT } from '../sim/constants.js';
 
 export class Viewer {
   constructor(container, engine) {

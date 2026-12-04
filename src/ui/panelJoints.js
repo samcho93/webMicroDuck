@@ -1,14 +1,18 @@
 import { h, slider } from './dom.js';
-import { JOINTS, DEFAULT_POSE, MOTORS, METAL_GEAR, SIT_POSE } from '../sim/constants.js';
+import { JOINTS, DEFAULT_POSE, MOTORS, METAL_GEAR, SIT_POSE, MOUTH_RANGE } from '../sim/constants.js';
 
 export function buildJointsPanel(app) {
   const e = app.engine, c = app.ctl, el = h('div');
   const tbody = h('tbody');
+  const mouthCells = Array.from({ length: 7 }, () => h('td', { class: 'num' }));
+  const mouthRow = h('tr', { title: '보행 MJCF에 입 관절이 없습니다: 목표각과 화면의 부리만 움직이고 속도·토크·발열은 시뮬레이션하지 않습니다 (상전류는 열림 상태에서 0.05 A 근사).' },
+    h('td', {}, '34'), h('td', {}, 'mouth ✳'), ...mouthCells);
   const rows = JOINTS.map((j, i) => {
     const id = MOTORS.find(mo => mo.name === j).id;
     const cells = Array.from({ length: 7 }, () => h('td', { class: 'num' }));
     const tr = h('tr', {}, h('td', {}, `${id}`), h('td', { title: METAL_GEAR.test(j) ? 'XL330-M288-T 금속기어 (V4 fw, 1 A 공급전류 제한)' : 'XL330-M288-T 플라스틱 기어' }, j, METAL_GEAR.test(j) ? ' ⚙' : ''), ...cells);
     tbody.append(tr);
+    if (i === 8) tbody.append(mouthRow);   // wire order: mouth is slot 9, right after head_roll
     return cells;
   });
   el.append(h('h2', {}, '서보 상태 (14 + 입 서보 ID 34)'),
@@ -22,6 +26,10 @@ export function buildJointsPanel(app) {
     const lo = e.model.jnt_range[jid * 2], hi = e.model.jnt_range[jid * 2 + 1];
     return slider(j, { min: lo, max: hi, step: 0.005, value: DEFAULT_POSE[i], fmt: (v) => (v * 57.2958).toFixed(1) + '°', oninput: (v) => { if (c.state !== 'manual') c.enterManual(); c.manualTargets[i] = v; } });
   });
+  const deg = (v) => (v * 57.2958).toFixed(1) + '°';
+  const mouthSl = slider('mouth (ID 34) ✳', { min: MOUTH_RANGE[0], max: MOUTH_RANGE[1], step: 0.005, value: MOUTH_RANGE[0], fmt: deg,
+    title: 'robot.mouth: 정책과 무관하게 언제든 움직입니다(수동 모드 불필요). 보행 MJCF에 관절이 없어 화면의 부리만 움직입니다.',
+    oninput: (v) => c.setMouth((v - MOUTH_RANGE[0]) / (MOUTH_RANGE[1] - MOUTH_RANGE[0])) });
   const syncSliders = () => sliders.forEach((s, i) => s.set(c.manualTargets[i]));
   el.append(h('h2', {}, '수동 관절 제어 (Goal Position 직접 쓰기)'),
     h('div', { class: 'hint' }, '정책 없이 sync_write로 목표각을 직접 보내는 모드입니다(펌웨어 P 게인 200). 슬라이더 범위는 MJCF 관절 한계입니다.'),
@@ -30,7 +38,8 @@ export function buildJointsPanel(app) {
       h('button', { onclick: () => { c.enterManual(); c.manualTargets.set(DEFAULT_POSE); syncSliders(); } }, '홈 자세'),
       h('button', { onclick: () => { c.enterManual(); c.manualTargets.set(SIT_POSE); syncSliders(); } }, 'SIT 키프레임'),
       h('button', { onclick: () => c.enablePolicy() }, '정책으로 복귀')),
-    ...sliders);
+    ...sliders.slice(0, 9), mouthSl, ...sliders.slice(9),
+    h('div', { class: 'hint' }, '✳ mouth는 정책 관절이 아니라서 수동 모드 없이 바로 움직이고, 화면의 아래 부리만 돌아갑니다(물리 영향 없음).'));
 
   // leg IK
   const ik = { side: 'left', dx: 0, dy: 0, dz: 0 };
@@ -93,14 +102,22 @@ export function buildJointsPanel(app) {
         r[3].style.color = Math.abs(e.bam.torque[i]) > 0.5 ? '#ff9f0a' : '';
         r[4].style.color = e.bam.currentLimited[i] ? '#ff453a' : '';
       }
-      const f = app.kin.feet(e.q);
+      const mo = c.mouth, mc = mouthCells;
+      mc[0].textContent = (mo * 57.2958).toFixed(1);
+      mc[1].textContent = ((app.viewer.mouthShown ?? mo) * 57.2958).toFixed(1);
+      mc[2].textContent = mc[3].textContent = mc[5].textContent = mc[6].textContent = '—';
+      mc[4].textContent = el2.servoPhaseA[9].toFixed(2);
+      if (document.activeElement !== mouthSl.input) mouthSl.set(mo);
+      const f = app.kin.feet(e.q, app.viewer.mouthShown ?? mo);
       const mm = (p) => p.map(x => (x * 1000).toFixed(1)).join(', ');
       const d = e.data, tb = e.idx.trunk;
       fkOut.innerHTML = '';
       fkOut.append(
         h('span', {}, '왼발 site'), h('span', {}, mm(f.left)),
         h('span', {}, '오른발 site'), h('span', {}, mm(f.right)),
-        h('span', {}, '부리 끝 (mouth_tip)'), h('span', {}, mm(f.mouth)),
+        h('span', {}, '부리 끝 (mouth_tip, 위)'), h('span', {}, mm(f.mouth)),
+        h('span', {}, `아래 부리 끝 (입 ${(Math.max(0, app.viewer.mouthShown ?? mo) * 57.3).toFixed(0)}°)`), h('span', {}, mm(f.mouthLower)),
+        h('span', {}, '부리 벌어짐'), h('span', {}, (Math.hypot(...f.mouth.map((v, i) => v - f.mouthLower[i])) * 1000).toFixed(1) + ' mm'),
         h('span', {}, '헤드 카메라'), h('span', {}, mm(f.cam)),
         h('span', {}, '보폭 폭 (y 간격)'), h('span', {}, ((f.left[1] - f.right[1]) * 1000).toFixed(1) + ' mm'),
         h('span', {}, '전체 질량'), h('span', {}, (totalMass() * 1000).toFixed(0) + ' g (+ 탑재물)'),

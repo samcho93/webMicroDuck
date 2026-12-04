@@ -18,6 +18,11 @@ export const MOTORS = [
   { name: 'right_knee', id: 13 }, { name: 'right_ankle', id: 14 },
 ];
 export const IMU_DXL_ID = 200;
+// Mouth servo (slot 9, ID 34): not a joint in the walking MJCF. Command range -5° (closed, pressing) .. 30° (open).
+// The lower beak (jaw, jaw_soft meshes) turns about the STL-frame +x axis through this point (m);
+// the servo sits at head-body (3, 25.5, -18) mm, i.e. STL (25.5, 0, 7.5) mm.
+export const MOUTH_RANGE = [-5 * Math.PI / 180, 30 * Math.PI / 180];
+export const JAW_PIVOT = [0, 0, 0.0075];
 
 // HOME / STAND2 pose (rad) — duck-control DEFAULT_POSITION, ONNX default_joint_pos.
 export const DEFAULT_POSE = [

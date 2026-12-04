@@ -2,7 +2,7 @@
 // leg inverse kinematics (damped least squares with mj_jacSite, foot kept flat), head look-at IK
 // (port of microduck/kinematics head.rs: damped Gauss-Newton, finite-difference Jacobian),
 // and the VL53L5CX/L8CX 8x8 ToF emulation by ray casting.
-import { JOINTS, DEFAULT_POSE } from './constants.js';
+import { JOINTS, DEFAULT_POSE, JAW_PIVOT } from './constants.js';
 
 export class Kinematics {
   constructor(engine) {
@@ -16,6 +16,10 @@ export class Kinematics {
     this.jacp = new mj.DoubleBuffer(3 * m.nv); this.jacr = new mj.DoubleBuffer(3 * m.nv);
     this.gid = new mj.IntBuffer(1); this.nrm = new mj.DoubleBuffer(3);
     this.tofSite = mj.mj_name2id(m, mj.mjtObj.mjOBJ_SITE.value, 'tof');
+    const mt = mj.mjtObj.mjOBJ_MESH, jawMesh = mj.mj_name2id(m, mt?.value ?? mt, 'jaw');
+    this.jawGeom = -1;
+    for (let g = 0; g < m.ngeom && jawMesh >= 0; g++) if (m.geom_type[g] === 7 && m.geom_dataid[g] === jawMesh) { this.jawGeom = g; break; }
+    this.jawMesh = jawMesh;
     this.tofBody = this.tofSite >= 0 ? m.site_bodyid[this.tofSite] : -1;
   }
 
@@ -31,10 +35,36 @@ export class Kinematics {
   site(d, sid) { return [d.site_xpos[sid * 3], d.site_xpos[sid * 3 + 1], d.site_xpos[sid * 3 + 2]]; }
   siteMat(d, sid) { return Array.from(d.site_xmat.subarray(sid * 9, sid * 9 + 9)); }
 
-  /** foot positions (trunk frame) for the current joint state */
-  feet(q14) {
+  /** foot positions (trunk frame) for the current joint state; with mouthRad also the lower beak tip */
+  feet(q14, mouthRad) {
     const d = this.fk(q14), I = this.e.idx;
-    return { left: this.site(d, I.leftFootSite), right: this.site(d, I.rightFootSite), mouth: this.site(d, I.mouthTip), cam: this.site(d, I.headCam) };
+    const r = { left: this.site(d, I.leftFootSite), right: this.site(d, I.rightFootSite), mouth: this.site(d, I.mouthTip), cam: this.site(d, I.headCam) };
+    if (mouthRad !== undefined) r.mouthLower = this.jawCarry(d, r.mouth, Math.max(0, mouthRad));
+    return r;
+  }
+
+  /** A point on the closed lower beak, carried by the jaw opening `a` rad about the mouth servo axis
+   *  (the same visual model as the viewer: STL +x axis through JAW_PIVOT). The walking MJCF has no
+   *  mouth joint, so this is geometry only. */
+  jawCarry(d, p, a) {
+    const m = this.e.model, g = this.jawGeom, mid = this.jawMesh;
+    if (g < 0 || !a) return p.slice();
+    const R = d.geom_xmat.subarray(g * 9, g * 9 + 9), x = d.geom_xpos.subarray(g * 3, g * 3 + 3);
+    // geom-local = Rm^T (stl - pm); world = R local + x
+    const [w, qx, qy, qz] = m.mesh_quat.subarray(mid * 4, mid * 4 + 4);
+    const Rm = [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy - w * qz), 2 * (qx * qz + w * qy),
+      2 * (qx * qy + w * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz - w * qx),
+      2 * (qx * qz - w * qy), 2 * (qy * qz + w * qx), 1 - 2 * (qx * qx + qy * qy)];
+    const pm = m.mesh_pos.subarray(mid * 3, mid * 3 + 3);
+    const toLocal = (v) => [0, 1, 2].map(i => Rm[i] * v[0] + Rm[3 + i] * v[1] + Rm[6 + i] * v[2]); // Rm^T v
+    const toWorld = (v) => [0, 1, 2].map(i => R[i * 3] * v[0] + R[i * 3 + 1] * v[1] + R[i * 3 + 2] * v[2]);
+    const axis = toWorld(toLocal([1, 0, 0]));
+    const pl = toLocal([JAW_PIVOT[0] - pm[0], JAW_PIVOT[1] - pm[1], JAW_PIVOT[2] - pm[2]]);
+    const piv = toWorld(pl).map((v, i) => v + x[i]);
+    const v = p.map((c, i) => c - piv[i]), c = Math.cos(a), s = Math.sin(a);
+    const kv = axis[0] * v[0] + axis[1] * v[1] + axis[2] * v[2];
+    const kx = [axis[1] * v[2] - axis[2] * v[1], axis[2] * v[0] - axis[0] * v[2], axis[0] * v[1] - axis[1] * v[0]];
+    return v.map((vi, i) => piv[i] + vi * c + kx[i] * s + axis[i] * kv * (1 - c)); // Rodrigues
   }
 
   /** Leg IK: move the foot site to `target` (trunk frame) keeping its orientation as at q0.

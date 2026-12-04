@@ -80,6 +80,10 @@ textarea.code { width: 100%; min-height: 260px; font-family: var(--mono); font-s
 .badge.ok { background: #143322; color: var(--green); } .badge.bad { background: #3a1517; color: var(--red); } .badge.warn { background: #3a2a10; color: var(--accent2); }
 .doc { line-height: 1.7; font-size: 13px; }
 .doc h3 { color: var(--accent2); font-size: 15px; margin-top: 18px; }
+.doc .doc-fig { float: right; width: 190px; margin: 4px 0 10px 16px; padding: 10px 8px 8px; text-align: center; background: radial-gradient(circle at 50% 40%, #243447, #11161d 75%); border: 1px solid var(--line); border-radius: 10px; }
+.doc .doc-fig img { width: 100%; height: auto; display: block; }
+.doc .doc-fig figcaption { font-size: 11px; line-height: 1.4; color: var(--muted); margin-top: 6px; }
+@media (max-width: 520px) { .doc .doc-fig { float: none; margin: 4px auto 12px; } }
 .doc h4 { color: #ffd8a8; margin: 14px 0 6px; }
 .doc code { font-family: var(--mono); background: #0b0f13; padding: 1px 4px; border-radius: 4px; font-size: 12px; color: #9fe0ff; }
 .doc pre { background: #0b0f13; border: 1px solid var(--line); border-radius: 6px; padding: 8px; overflow: auto; }

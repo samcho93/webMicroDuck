@@ -9,6 +9,7 @@ export const DOC_SECTIONS = [
     title: '1. microDuck 개요',
     html: `
 <h3>1.1 microDuck 이란</h3>
+<figure class="doc-fig"><img data-img="microduck" alt="microDuck 전신 렌더링"><figcaption>이 시뮬레이터가 그린 microDuck<br>메시 CC BY-NC-SA 4.0 © Pollen Robotics</figcaption></figure>
 <p><b>microDuck</b>(저장소 표기는 <i>Microduck</i>)은 프랑스 Pollen Robotics 가 만든 <b>키 약 25 cm, 무게 약 800 g</b>의 소형 이족 보행 로봇이다. 런타임 저장소 README 는 이 로봇을 "강화학습 정책으로 움직이는 작은 이족 로봇"이라고 소개하며, Rockchip RK3566 보드 위에서 돌아가는 몇 개의 데몬이 <b>50 Hz 제어 루프</b>로 <b>15개의 서보</b>를 신경망 정책의 출력에 따라 구동한다. 보행 자체는 사람이 손으로 짠 보행 패턴(ZMP, CPG 등)이 아니라 MuJoCo 시뮬레이션에서 PPO 로 학습한 뒤 ONNX 로 내보낸 정책 네트워크가 직접 만든다.</p>
 <p>공식 저장소가 나열하는 기능은 다음과 같다. 게임패드로 조종하는 <b>보행</b>, 발 밑에 바퀴를 달고 다른 정책을 불러오는 <b>롤러(roller) 모드</b>, 부리를 바닥까지 내려 물건을 집는 <b>ground pick</b>, 넘어진 뒤 스스로 <b>일어서기</b>, <b>앉기/서기</b>, 공 <b>차기</b>(좌/우), 앞으로 한 바퀴 구르는 <b>roulade</b>, 그리고 로봇마다 고유한 목소리로 <b>꽥꽥거리기</b>. 이 기능들은 모두 같은 관측 벡터 규약을 공유하는 별도의 ONNX 정책이며, 런타임이 상황에 따라 정책을 바꿔 끼운다(hot-swap).</p>
 
